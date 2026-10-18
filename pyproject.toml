@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sigscan"
+version = "0.1.0"
+description = "Zero-dependency binary toolchain fingerprinting: packers, compilers, runtimes."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "Jack"}]
+keywords = ["reverse-engineering", "malware", "packer", "forensics", "pe", "elf"]
+
+[project.scripts]
+sigscan = "sigscan.cli:main"
+
+[tool.setuptools]
+packages = ["sigscan"]

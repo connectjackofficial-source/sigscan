@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - 2026-10-28
+
+- `search_blob()` — locate every occurrence of a byte pattern with
+  hex context (analyst workflow for "where does this land")
+- `suspicion_score()` — explainable 0-100 heuristic score from
+  signature hits and entropy signals
+
 ## 0.1.0 - 2026-10-18
 
 - Initial release

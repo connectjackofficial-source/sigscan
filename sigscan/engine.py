@@ -61,3 +61,47 @@ def summarize(data: bytes) -> dict:
         "shannon_entropy": round(shannon_entropy(data), 4),
         "size": len(data),
     }
+
+
+def search_blob(data: bytes, blob, family: str = "packer") -> list:
+    """Find every occurrence of a byte pattern in *data*.
+
+    Returns [{"family", "offset", "context_hex"}] sorted by offset —
+    the analyst workflow for "where exactly does this signature land".
+    """
+    pat = blob if isinstance(blob, bytes) else blob.encode("latin-1")
+    out = []
+    start = 0
+    while True:
+        idx = data.find(pat, start)
+        if idx < 0:
+            break
+        ctx = data[max(0, idx - 4): idx + len(pat) + 4].hex(" ")
+        out.append({"family": family, "offset": idx, "context_hex": ctx})
+        start = idx + len(pat)
+    return out
+
+
+def suspicion_score(data: bytes, base: float = 25.0) -> dict:
+    """A 0-100 "looks suspicious" score from signals, not semantics.
+
+    Heuristic: starts at *base*, adds per-signature weight, and adds a
+    boost when entropy is high (packed/encrypted payloads). Returns the
+    score plus the breakdown so the number is explainable.
+    """
+    from .entropy import shannon_entropy
+    hits = identify(data)
+    ent = shannon_entropy(data)
+    score = base + 15.0 * len(hits)
+    reasons = []
+    if hits:
+        reasons.append(f"{len(hits)} toolchain signature(s)")
+    if ent > 7.0:
+        score += 20.0
+        reasons.append(f"high entropy ({ent:.2f})")
+    if ent > 6.0:
+        score += 10.0
+        reasons.append(f"elevated entropy ({ent:.2f})")
+    score = max(0.0, min(100.0, score))
+    return {"score": round(score, 1), "signals": reasons,
+            "matches": len(hits), "entropy": round(ent, 4)}

@@ -105,3 +105,40 @@ def suspicion_score(data: bytes, base: float = 25.0) -> dict:
     score = max(0.0, min(100.0, score))
     return {"score": round(score, 1), "signals": reasons,
             "matches": len(hits), "entropy": round(ent, 4)}
+
+
+def scan_patterns(data: bytes, patterns: list) -> list:
+    """Scan *data* against a whole pattern pack in one pass.
+
+    *patterns* is [(blob, family), ...]. Returns every hit sorted by
+    (offset, family) with duplicates collapsed — the same blob listed
+    twice under one family yields one row, which keeps triage lists
+    readable when a DB has overlapping entries.
+    """
+    hits = []
+    for blob, family in patterns:
+        hits.extend(search_blob(data, blob, family))
+    seen = {}
+    for h in hits:
+        seen[(h["offset"], h["family"])] = h
+    return [seen[k] for k in sorted(seen)]
+
+
+MATCH_FIELDS = ("offset", "family", "context_hex")
+
+
+def matches_csv(matches: list, path) -> int:
+    """Write matches to a CSV triage sheet. Returns rows written.
+
+    Offsets are decimal and context is hex-with-spaces, which is what
+    spreadsheets and hex editors both accept without massaging.
+    """
+    import csv
+    path = Path(path)
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["offset", "family", "context_hex"])
+        for m in matches:
+            w.writerow([m.get("offset", 0), m.get("family", ""),
+                        m.get("context_hex", "")])
+    return len(matches)

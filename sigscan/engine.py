@@ -142,3 +142,50 @@ def matches_csv(matches: list, path) -> int:
             w.writerow([m.get("offset", 0), m.get("family", ""),
                         m.get("context_hex", "")])
     return len(matches)
+
+
+def family_summary(matches: list) -> dict:
+    """Group hits by family and rank them.
+
+    Returns {"total", "families": [{"family", "hits", "first_offset"}]}
+    sorted by hit count then name. Several hits from one family is the
+    signal that matters: one stray hit is often a false positive, five
+    in the same region is a packer.
+    """
+    agg: dict = {}
+    for m in matches:
+        f = m.get("family", "")
+        a = agg.setdefault(f, {"hits": 0, "first_offset": m.get("offset", 0)})
+        a["hits"] += 1
+        a["first_offset"] = min(a["first_offset"], m.get("offset", 0))
+    rows = [{"family": f, "hits": a["hits"],
+             "first_offset": a["first_offset"]} for f, a in agg.items()]
+    rows.sort(key=lambda r: (-r["hits"], r["family"]))
+    return {"total": len(matches), "families": rows}
+
+
+def annotate_hex(data: bytes, matches: list, width: int = 16) -> list:
+    """Hexdump the buffer with hit offsets flagged per row.
+
+    Returns [{"offset", "hex", "ascii", "hits"}] where *hits* holds the
+    families that start inside that row. Rendering this instead of raw
+    hex is the difference between "there is a hit at 0x2c" and seeing it
+    in place.
+    """
+    starts: dict = {}
+    for m in matches:
+        starts.setdefault(int(m.get("offset", 0)), []).append(
+            m.get("family", ""))
+    out = []
+    for off in range(0, len(data), width):
+        chunk = data[off:off + width]
+        ascii_repr = "".join(
+            chr(b) if 32 <= b < 127 else "." for b in chunk)
+        fams = []
+        for o, fs in starts.items():
+            if off <= o < off + width:
+                fams.extend(fs)
+        out.append({"offset": off,
+                    "hex": " ".join(f"{b:02x}" for b in chunk),
+                    "ascii": ascii_repr, "hits": fams})
+    return out

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 - 2026-11-28
+
+- `family_summary()` — rank hits by family; repeated hits in one family
+  are the difference between a stray false positive and a real packer
+- `annotate_hex()` — hexdump rows flagged with the families that start
+  inside them, so a hit is seen in place instead of as a bare offset
+
 ## 0.3.0 - 2026-10-28
 
 - `scan_patterns()` — run a whole pattern pack in one pass, dedupe and
